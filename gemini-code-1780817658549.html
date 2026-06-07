@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HypoSentinel | Early Warning System</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* --- CSS VARIABLES & THEMING --- */
+        :root {
+            --primary: #008080; /* Teal */
+            --primary-light: #4db8ff; /* Medical Blue */
+            --bg-color: #f0f4f8;
+            --text-main: #1a202c;
+            --text-muted: #4a5568;
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+            --sidebar-width: 250px;
+            
+            /* Risk Colors */
+            --risk-normal: #38b259;
+            --risk-watch: #f6e05e;
+            --risk-warning: #ed8936;
+            --risk-high: #e53e3e;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --text-main: #f8fafc;
+            --text-muted: #cbd5e1;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        /* --- GLOBAL STYLES --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; transition: background-color 0.3s, color 0.3s; }
+        body { background: var(--bg-color); color: var(--text-main); display: flex; min-height: 100vh; overflow-x: hidden; }
+        
+        /* Glassmorphism Utility */
+        .glass { background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: var(--card-shadow); }
+
+        /* --- DISCLAIMER BANNER --- */
+        .disclaimer-banner { position: fixed; top: 0; left: var(--sidebar-width); right: 0; background: rgba(229, 62, 62, 0.9); color: white; text-align: center; padding: 8px; font-size: 0.85rem; font-weight: 600; z-index: 1000; backdrop-filter: blur(4px); }
+
+        /* --- SIDEBAR --- */
+        .sidebar { width: var(--sidebar-width); height: 100vh; position: fixed; left: 0; top: 0; padding: 20px; display: flex; flex-direction: column; z-index: 100; border-right: 1px solid var(--glass-border); background: var(--glass-bg); backdrop-filter: blur(12px); }
+        .brand { font-size: 1.5rem; font-weight: bold; color: var(--primary); margin-bottom: 5px; display: flex; align-items: center; gap: 10px; }
+        .tagline { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 30px; font-style: italic; }
+        .nav-menu { display: flex; flex-direction: column; gap: 10px; flex-grow: 1; }
+        .nav-item { padding: 12px 15px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-weight: 500; transition: all 0.2s; color: var(--text-main); }
+        .nav-item:hover, .nav-item.active { background: var(--primary); color: white; transform: translateX(5px); }
+        .theme-toggle { margin-top: auto; padding: 10px; text-align: center; cursor: pointer; border-radius: 8px; background: var(--glass-border); }
+
+        /* --- MAIN CONTENT --- */
+        .main-content { margin-left: var(--sidebar-width); padding: 60px 30px 30px; width: calc(100% - var(--sidebar-width)); display: flex; flex-direction: column; gap: 20px; }
+        .section { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .header-title { font-size: 2rem; margin-bottom: 20px; color: var(--primary); }
+
+        /* Grid Layouts */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        
+        /* Cards */
+        .card { padding: 20px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }
+        .card-title { font-size: 1.1rem; color: var(--text-muted); font-weight: 600; display: flex; justify-content: space-between; }
+        .card-value { font-size: 2rem; font-weight: bold; }
+        
+        /* --- SMARTWATCH MOCKUP --- */
+        .watch-container { display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .smartwatch { width: 220px; height: 220px; border-radius: 50%; border: 12px solid #333; background: #000; box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 0 20px rgba(255,255,255,0.1); position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; overflow: hidden; }
+        .watch-band-top, .watch-band-bottom { position: absolute; width: 120px; height: 40px; background: #222; left: 50%; transform: translateX(-50%); border-radius: 10px; z-index: -1; }
+        .watch-band-top { top: -30px; }
+        .watch-band-bottom { bottom: -30px; }
+        .watch-time { font-size: 1.2rem; margin-bottom: 5px; color: #ccc; }
+        .watch-risk { font-size: 1.5rem; font-weight: bold; text-align: center; padding: 5px 15px; border-radius: 20px; margin-bottom: 15px; }
+        .watch-metrics { display: flex; gap: 15px; font-size: 0.9rem; }
+        .watch-metric { display: flex; flex-direction: column; align-items: center; }
+        .watch-metric i { color: var(--primary-light); margin-bottom: 3px; }
+
+        /* --- MARKOV & PIPELINE VISUALS --- */
+        .pipeline-container { display: flex; justify-content: space-between; align-items: center; padding: 20px 10px; overflow-x: auto; }
+        .pipeline-node { text-align: center; padding: 15px; border-radius: 12px; background: rgba(0, 128, 128, 0.1); border: 1px solid var(--primary); min-width: 120px; }
+        .pipeline-arrow { color: var(--primary); font-size: 1.5rem; animation: pulseArrow 2s infinite; }
+        @keyframes pulseArrow { 0% { opacity: 0.4; transform: translateX(0); } 50% { opacity: 1; transform: translateX(5px); } 100% { opacity: 0.4; transform: translateX(0); } }
+
+        .markov-chain { display: flex; flex-direction: column; gap: 15px; align-items: center; padding: 20px; }
+        .markov-state { padding: 15px 30px; border-radius: 30px; font-weight: bold; text-align: center; width: 200px; }
+        .state-normal { background: rgba(56, 178, 89, 0.2); border: 2px solid var(--risk-normal); color: var(--risk-normal); }
+        .state-watch { background: rgba(246, 224, 94, 0.2); border: 2px solid var(--risk-watch); color: #d69e2e; }
+        .state-warning { background: rgba(237, 137, 54, 0.2); border: 2px solid var(--risk-warning); color: var(--risk-warning); }
+        .state-high { background: rgba(229, 62, 62, 0.2); border: 2px solid var(--risk-high); color: var(--risk-high); }
+
+        /* Explainable AI List */
+        .xai-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+        .xai-item { display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.05); border-radius: 8px; border-left: 4px solid var(--primary); }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); transition: 0.3s; }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; width: 100%; padding-top: 80px; }
+            .disclaimer-banner { left: 0; }
+            .grid-2, .grid-3,
